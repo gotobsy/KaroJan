@@ -1,0 +1,2 @@
+{"name":"karo-jong","private":true,"scripts":{"postinstall":"node patch.cjs","dev":"wrangler dev","deploy":"wrangler deploy"},
+"dependencies":{"riichi":"^1.2.0"},"devDependencies":{"wrangler":"^4.0.0"}}
