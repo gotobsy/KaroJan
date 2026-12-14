@@ -16,3 +16,5 @@ body.playing{overflow:hidden}.playing #home{display:none}.playing #game{position
 body{background:radial-gradient(circle at 50% 0,#2b5a7d,#10243a 70%) fixed}
 button,select,input{border-radius:8px;border:1px solid #d9b45b;background:#fbf8ee;color:#222}.big{background:linear-gradient(#f0694f,#b83222);color:#fff;box-shadow:0 4px 12px #0007}
 #hero h1{font-size:clamp(26px,6vw,44px);color:#ffe2a0}.playing #act button{box-shadow:0 2px 8px #000a;font-weight:bold}
+body.waiting #home{display:none}#lobby{text-align:center;padding-top:10vh}#count{font-size:80px;color:#ffe2a0}
+#members{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#members figure{margin:0;overflow-wrap:anywhere}#members img,#members i{display:block;width:64px;height:64px;margin:auto;border-radius:50%}#members i{border:2px dashed #aaa}.icon{width:28px;height:28px;border-radius:50%;vertical-align:middle}
