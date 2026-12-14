@@ -1,5 +1,5 @@
 {
-  "name": "karojan",
+  "name": "karo-jong",
   "main": "src/worker.js",
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat"],
