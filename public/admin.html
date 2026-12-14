@@ -1,5 +1,5 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>管理</title><link rel="stylesheet" href="style.css">
-<h1>管理</h1><a href="/">戻る</a>
+<h1>管理</h1><script src="header.js"></script>
 <p><input id="user" placeholder="DiscordユーザーID"><input id="delta" type="number" placeholder="増減コイン"><button onclick="post({user:user.value,delta:+delta.value})">コインを変更</button><button onclick="load()">このIDの戦績</button></p>
 <p><input id="sec" type="number" placeholder="Botが入るまでの秒数"><button onclick="post({seconds:+sec.value})">待ち時間を保存</button></p><div id="out"></div>
 <script>

@@ -18,3 +18,9 @@ button,select,input{border-radius:8px;border:1px solid #d9b45b;background:#fbf8e
 #hero h1{font-size:clamp(26px,6vw,44px);color:#ffe2a0}.playing #act button{box-shadow:0 2px 8px #000a;font-weight:bold}
 body.waiting #home{display:none}#lobby{text-align:center;padding-top:10vh}#count{font-size:80px;color:#ffe2a0}
 #members{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#members figure{margin:0;overflow-wrap:anywhere}#members img,#members i{display:block;width:64px;height:64px;margin:auto;border-radius:50%}#members i{border:2px dashed #aaa}.icon{width:28px;height:28px;border-radius:50%;vertical-align:middle}
+body:not(.playing) #game,body:not(.playing) #act{display:none}
+header{border-bottom:2px solid #d9b45b;padding-bottom:8px}header .logo{font-weight:bold;text-decoration:none;color:#ffe2a0}nav a{margin-right:12px}
+.rank li{display:flex;gap:10px;align-items:center;padding:8px;border-bottom:1px solid #55708a}.rank li span{flex:1}.rank li::before{counter-increment:list-item;content:counter(list-item)}.rank{list-style:none;padding:0}
+.fx{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;pointer-events:none;overflow:hidden;background:#0007}
+.fx b{font-size:clamp(56px,18vw,130px);color:#ffe27a;text-shadow:0 0 24px #ff7a00;animation:pop .5s cubic-bezier(.2,2,.4,1)}.fx p{font-size:20px;padding:0 12px}
+.fx i{position:absolute;top:-12px;width:9px;height:14px;animation:fall 2.5s linear forwards}@keyframes pop{from{transform:scale(3);opacity:0}}@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
