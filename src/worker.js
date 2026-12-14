@@ -61,7 +61,15 @@ export class Hub extends DurableObject{
     this.q('UPDATE orders SET sid=? WHERE id=?',d.checkoutSession.id,oid);return json({url:d.url})}
    if(path==='/api/admin'){
     if(!admins.includes(uid))return json({error:'権限がありません'},403);
-    if(req.method==='POST'){const {user,delta,seconds}=await req.json();
+    if(req.method==='POST'){const {user,delta,seconds,action,id:mid}=await req.json();
+     if(action){
+      if(['user','all'].includes(action)&&(action==='all'?this.busy.size:this.busy.has(user)))return json({error:'対局中または待機中は削除できません'},400);
+      const all=["DELETE FROM matches","DELETE FROM orders","DELETE FROM adjustments","DELETE FROM users"];
+      const sql={coins:['UPDATE users SET coins=0 WHERE id=?',user],rating:['UPDATE users SET rating=1500 WHERE id=?',user],charged:['UPDATE users SET charged=0 WHERE id=?',user],user:['DELETE FROM users WHERE id=?',user],match:['DELETE FROM matches WHERE id=?',mid],
+       matches:['DELETE FROM matches'],orders:["DELETE FROM orders WHERE status!='pending'"],ratings:['UPDATE users SET rating=1500'],allcoins:['UPDATE users SET coins=0']}[action];
+      if(action==='all')this.ctx.storage.transactionSync(()=>all.forEach(s=>this.q(s)));
+      else if(sql){this.q(...sql);if(action==='orders')this.q('UPDATE users SET charged=0')}
+      return json({ok:true})}
      if(Number.isInteger(seconds)&&seconds>=0&&seconds<=600){this.wait=seconds;this.q("INSERT OR REPLACE INTO settings VALUES('wait',?)",seconds)}
      if(user&&Number.isInteger(delta)){
       if(!this.q('UPDATE users SET coins=coins+?1 WHERE id=?2 AND coins+?1>=0 RETURNING id',delta,user).length)return json({error:'ユーザーがいないか残高がマイナスになります'},400);
