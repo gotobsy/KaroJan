@@ -1,3 +1,4 @@
+import {tileCanvas} from './tiles.js';
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 const box=document.getElementById('game'),info=document.createElement('p');
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
@@ -22,22 +23,13 @@ function slab(w,h,d,color,y){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d)
 slab(22,.5,22,0x1f6b55,-.25);slab(23.4,.4,23.4,0x5a3522,-.4);
 function texture(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
 const faces={};
-const spots={1:'11',2:'10 12',3:'00 11 22',4:'00 02 20 22',5:'00 02 11 20 22',6:'00 02 10 12 20 22',7:'00 01 02 10 12 20 22',8:'00 02 10 12 20 22 30 32',9:'00 01 02 10 11 12 20 21 22'};
-const face=t=>faces[t]??=mat({map:texture(128,180,g=>{g.fillStyle='#fbf8ee';g.fillRect(0,0,128,180);g.textAlign='center';g.textBaseline='middle';
- const red=t[0]==='0',n=red?5:+t[0],font=s=>g.font=`bold ${s}px "Hiragino Mincho ProN","Yu Mincho",serif`,color=i=>['#1d4f91','#1f6b3a','#b32020'][red?2:i];
- if(t[1]==='z'){g.fillStyle=n===6?color(1):n===7?color(2):'#222';font(96);if(n===5){g.strokeStyle=color(0);g.lineWidth=8;g.strokeRect(24,30,80,120)}else g.fillText('東南西北白發中'[n-1],64,94);return}
- if(t[1]==='m'){g.fillStyle=red?color(2):'#222';font(70);g.fillText('一二三四五六七八九'[n-1],64,50);g.fillStyle=color(2);font(76);g.fillText('萬',64,132);return}
- const p=spots[n].split(' '),rows=n>7&&n<9?4:3;
- p.forEach((q,k)=>{const x=30+q[1]*34,y=rows===4?27+q[0]*42:40+q[0]*50,c=color(t[1]==='p'?(+q[0])%3:(n>4&&k%3===1?2:1));g.fillStyle=g.strokeStyle=c;g.lineWidth=6;
-  if(t[1]==='p'){const r=n===1?44:15;g.beginPath();g.arc(x,y,r,0,7);g.stroke();g.beginPath();g.arc(x,y,r/2.5,0,7);g.fill()}
-  else if(n===1){font(100);g.fillText('🀐',64,95)}
-  else{g.fillRect(x-5,y-19,10,38);g.fillRect(x-9,y-2,18,5)}})})});
+const face=t=>faces[t]??=mat({map:texture(128,180,g=>g.drawImage(tileCanvas(t),0,0))});
 const ivory=mat({color:0xeee8d8}),back=mat({color:0x2f9a7a}),geo=new THREE.BoxGeometry(1,1.4,.6);
 const tile=t=>{const m=new THREE.Mesh(geo,[ivory,ivory,ivory,ivory,t?face(t):ivory,back]);m.castShadow=m.receiveShadow=true;return m};
 const panelTex=texture(512,512,()=>{}),panel=new THREE.Mesh(new THREE.PlaneGeometry(5.8,5.8),new THREE.MeshBasicMaterial({map:panelTex}));
 panel.rotation.x=-Math.PI/2;panel.position.y=.02;scene.add(panel);
 const dyn=new THREE.Group();scene.add(dyn);
-let mine=[],pending=null,picked=null;
+let mine=[],latest=[],pending=null,picked=null;
 const draw=()=>renderer.render(scene,camera);
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);
  camera.aspect=w/h;camera.fov=Math.max(36,2*Math.atan(.41/camera.aspect)*180/Math.PI);camera.updateProjectionMatrix();draw();plates()}
@@ -53,7 +45,7 @@ export function state(m,s){
    o.position.set((k-6.5)*1.03+(k%3===1&&k===num-1?.35:0),m.moved&&m.moved.i===i&&m.moved.to===k?1.2:.75,9.5);
    if(!rel){o.rotation.x=-.45;o.userData={t,k};mine.push(o)}g.add(o)}
   let x=9.8;for(const md of m.melds[i]){md.t.forEach((t,k)=>flat(!md.open&&(k===0||k===3)?null:t,x-=1.02,.3,7.9));x-=.25}
-  m.rivers[i].forEach((t,k)=>{const row=Math.min(2,k/6|0);flat(t,(k-row*6-2.5)*1.03,.3,3.6+row*1.45)});
+  m.rivers[i].forEach((t,k)=>{const row=Math.min(2,k/6|0);flat(t,(k-row*6-2.5)*1.03,.3,3.6+row*1.45);latest[i]=g.children.at(-1)});
   if(m.riichi[i]){const s=new THREE.Mesh(new THREE.BoxGeometry(3,.12,.2),ivory);s.position.set(0,.07,2.8);g.add(s)}});
  const c=panelTex.image.getContext('2d');c.fillStyle='#10283c';c.fillRect(0,0,512,512);c.strokeStyle='#d9b45b';c.lineWidth=14;c.strokeRect(7,7,498,498);c.textAlign='center';
  c.fillStyle='#fff';c.font='bold 58px serif';c.fillText(m.label,256,240);c.font='40px serif';c.fillText(`残り${m.left}枚`,256,330);panelTex.needsUpdate=true;
@@ -66,11 +58,24 @@ export function ask(m,send){
  clear();const act=document.getElementById('act'),note=document.createElement('span');
  const end=Date.now()+m.ms,tick=()=>{const s=Math.max(0,Math.ceil((end-Date.now())/1000));clock.textContent=s;clock.style.color=s<=5?'#ff5a4d':s<=10?'#ffd23f':'#fff'};tick();timer=setInterval(tick,250);
  const reply=o=>{clear();send({type:'act',...o})};
- const btn=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;act.append(b);return b};
+ const btn=(label,fn,tiles=[],called)=>{const b=document.createElement('button');b.textContent=label;
+  tiles.forEach((t,k)=>{const i=new Image();i.src=tileCanvas(t).toDataURL();i.className='mini'+(k===called?' called':'');b.append(i)});b.onclick=fn;act.append(b);return b};
  const name=t=>t[1]==='z'?'東南西北白發中'[t[0]-1]:(t[0]==='0'?'赤5':t[0])+{m:'萬',p:'筒',s:'索'}[t[1]];
- if(!m.discard){if(m.ron)btn('ロン',()=>reply({action:'ron'}));if(m.pon)btn('ポン',()=>reply({action:'pon'}));if(m.minkan)btn('カン',()=>reply({action:'minkan'}));
-  m.chi?.forEach((c,k)=>btn('チー '+c.map(name).join(' '),()=>reply({action:'chi',k})));btn('見送る '+name(m.tile),()=>reply({action:'pass'}));return}
- m.kan?.forEach(t=>btn('カン '+name(t),()=>reply({action:'kan',tile:t})));
+ const five=t=>t.replace('0','5');
+ if(!m.discard){
+  note.textContent=`${m.from} が ${name(m.tile)} を捨てました(金枠が鳴く牌)`;act.append(note,document.createElement('br'));
+  const same=mine.map(o=>o.userData.t).filter(t=>five(t)===five(m.tile));
+  const call=(label,use,o)=>{const all=[...use,m.tile].sort((a,b)=>five(a).localeCompare(five(b)));
+   const b=btn(label,()=>reply(o),all,all.indexOf(m.tile));
+   b.onpointerenter=b.onpointerdown=()=>{const left=[...use];mine.forEach(x=>{const k=left.indexOf(x.userData.t);x.position.y=k<0?.75:1.4;if(k>=0)left.splice(k,1)});draw()}};
+  if(m.ron)btn('ロン ',()=>reply({action:'ron'}),[m.tile],0);
+  if(m.pon)call('ポン ',same.slice(0,2),{action:'pon'});
+  if(m.minkan)call('カン ',same.slice(0,3),{action:'minkan'});
+  m.chi?.forEach((c,k)=>call('チー ',c,{action:'chi',k}));
+  btn('見送る',()=>reply({action:'pass'}));
+  const lastTile=latest[last.turn];if(lastTile){lastTile.position.y=1.1;draw()}
+  return}
+ m.kan?.forEach(t=>btn('カン ',()=>reply({action:'kan',tile:t}),[t,t,t,t]));
  pending={m,reply,riichi:false};note.textContent='牌を2回タップで捨てます';act.append(note);
  if(m.tsumo)btn('ツモ',()=>reply({action:'tsumo'}));
  if(m.riichi.length){const b=btn('立直する',()=>{pending.riichi=!pending.riichi;b.textContent=pending.riichi?'立直をやめる':'立直する';note.textContent=pending.riichi?'立直できる牌を2回タップ ':'牌を2回タップで捨てます '})}}

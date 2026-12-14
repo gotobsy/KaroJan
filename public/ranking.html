@@ -1,5 +1,5 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ランキング | かろ雀</title><link rel="stylesheet" href="style.css">
-<script src="header.js"></script><h1>ランキング</h1><p><select id="kind"><option>強さ<option>所持コイン<option>課金</select></p><ol id="list" class="rank"></ol>
+<body class="doc"><script src="header.js"></script><h1>ランキング</h1><p><select id="kind"><option>強さ<option>所持コイン<option>課金</select></p><ol id="list" class="rank"></ol>
 <script>
 let data;
 function draw(){list.replaceChildren(...data[kind.value].map(r=>{const li=document.createElement('li'),img=new Image(),n=document.createElement('span'),v=document.createElement('b');

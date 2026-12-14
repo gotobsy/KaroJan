@@ -1,0 +1,15 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>🔰麻雀のやり方 | かろ雀</title><link rel="stylesheet" href="style.css">
+<body class="doc"><script src="header.js"></script>
+<h1>🔰麻雀のやり方</h1><p>麻雀は、<b>手持ちの牌の「絵合わせ」を一番早く完成させる</b>ゲームです。最初は役を全部覚えなくても大丈夫です。</p>
+<h2>1. 牌の種類</h2><p>萬子(まんず)・筒子(ぴんず)・索子(そうず)は1〜9の数字があります。</p><p data-t="1m2m3m4m5m6m7m8m9m"></p><p data-t="1p2p3p4p5p6p7p8p9p"></p><p data-t="1s2s3s4s5s6s7s8s9s"></p><p>字牌は数字がなく、東南西北と白・發・中の7種類です。</p><p data-t="1z2z3z4z5z6z7z"></p>
+<h2>2. 目指す形</h2><p>「3枚組を4つ」と「同じ牌2枚(雀頭)」の合計14枚を作ります。3枚組は次のどちらかです。</p>
+<p>同じ種類の連番(順子)</p><p data-t="2m3m4m"></p><p>同じ牌3枚(刻子)</p><p data-t="7z7z7z"></p><p>完成の例</p><p data-t="2m3m4m3p4p5p6s7s8s7z7z7z2p2p"></p>
+<h2>3. 1回の順番</h2><ol><li>山から1枚引きます(自動です)。</li><li>要らない牌を1枚捨てます。このサイトでは牌を2回タップします。</li><li>次の人の番になります。制限時間は40秒です。</li></ol>
+<h2>4. 上がり方</h2><p><b>ツモ</b>は自分で引いた牌で完成、<b>ロン</b>は人の捨て牌で完成です。あと1枚で完成する状態を<b>テンパイ</b>と呼びます。</p>
+<p><b>役が1つ以上ないと上がれません。</b>まずはこの3つを覚えましょう。</p><ul><li><b>立直(リーチ)</b>: 鳴かずにテンパイしたら宣言できます。一番簡単です。</li><li><b>役牌</b>: 白・發・中などを3枚そろえます。</li><li><b>タンヤオ</b>: 2〜8の数字の牌だけで作ります。</li></ul>
+<h2>5. 鳴き</h2><p><b>ポン</b>は同じ牌2枚を持っているとき、<b>チー</b>は左の人の捨て牌で連番ができるとき、<b>カン</b>は同じ牌が4枚になるときに使います。鳴くと立直はできなくなります。</p>
+<h2>6. 捨てるコツ</h2><ul><li>仲間のいない字牌や、1・9から捨てます。</li><li>誰かが立直したら、その人が捨てた牌と同じ牌は安全です。</li></ul>
+<p><a class="big" href="/">遊んでみる</a> <a href="/rules.html">くわしいルールと役</a></p>
+<script type="module">import {tileCanvas} from './tiles.js';
+for(const p of document.querySelectorAll('[data-t]'))for(const t of p.dataset.t.match(/../g)){const i=new Image();i.src=tileCanvas(t).toDataURL();i.alt=t;i.className='mini';p.append(i)}
+</script></body></html>
