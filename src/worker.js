@@ -39,7 +39,7 @@ export class Hub extends DurableObject{
     this.q('INSERT INTO users(id,name) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name',u.id,u.global_name||u.username);
     this.q('UPDATE users SET avatar=? WHERE id=?',u.avatar?`https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=64`:`https://cdn.discordapp.com/embed/avatars/${(BigInt(u.id)>>22n)%6n}.png`,u.id);
     const v=u.id+'.'+(Date.now()+6048e5);return go('/','sid',v+'.'+sign(v),604800)}
-   if(path==='/api/ranking'){const top=c=>this.q(`SELECT name,${c} v FROM users ORDER BY ${c} DESC LIMIT 20`);
+   if(path==='/api/ranking'){const top=c=>this.q(`SELECT name,avatar,${c} v FROM users ORDER BY ${c} DESC LIMIT 20`);
     return json({課金:top('charged'),所持コイン:top('coins'),強さ:top('rating')})}
    if(!uid)return json({error:'Discordでログインしてください'},401);
    if(req.method==='POST'&&req.headers.get('Origin')!==base)return json({error:'不正な送信元'},403);
@@ -50,7 +50,9 @@ export class Hub extends DurableObject{
     const [client,ws]=Object.values(new WebSocketPair());ws.accept();this.connect(ws,uid,u.name,u.avatar);
     return new Response(null,{status:101,webSocket:client})}
    if(path==='/api/me'){await this.settle(uid,base).catch(console.error);
-    return json({...this.q('SELECT * FROM users WHERE id=?',uid)[0],admin:admins.includes(uid)})}
+    const [me]=this.q('SELECT * FROM users WHERE id=?',uid);
+    if(!me?.avatar)return json({error:'もう一度ログインしてください'},401);
+    return json({...me,admin:admins.includes(uid)})}
    if(path==='/api/charge'&&req.method==='POST'){const {amount}=await req.json();
     if(!Number.isInteger(amount)||amount<1||amount>1e6)return json({error:'金額は1〜1,000,000'},400);
     const oid='o:'+crypto.randomUUID();this.q("INSERT INTO orders(id,uid,amount,status,at) VALUES(?,?,?,'pending',?)",oid,uid,amount,Date.now());
@@ -86,38 +88,39 @@ export class Hub extends DurableObject{
  // 対局
  end(room,failed){
   const all=room.seats.map((p,i)=>({p,i,score:room.scores[i]})).filter(h=>!h.p.bot).sort((a,b)=>!!a.p.left-!!b.p.left||b.score-a.score);
-  const stay=all.filter(h=>!h.p.left),lock=1000+room.stake+room.bet,pot=room.bet*all.length;
-  const pays=stay.map((h,k)=>failed?lock:(room.stake?Math.max(0,Math.round(h.score-room.fromBot[h.i])):0)+(all.length<2?room.bet:k?0:pot));
+  const stay=all.filter(h=>!h.p.left),pot=all.reduce((a,h)=>a+h.p.bet,0);
+  const pays=stay.map((h,k)=>failed?h.p.cost:(room.stake?Math.max(0,Math.round(h.score-room.fromBot[h.i])):0)+(all.length<2?h.p.bet:k?0:pot));
   const rates=all.map(h=>this.q('SELECT rating FROM users WHERE id=?',h.p.id)[0].rating);
   this.ctx.storage.transactionSync(()=>{
-   stay.forEach((h,k)=>this.q('UPDATE users SET coins=coins+?,locked=locked-? WHERE id=?',pays[k],lock,h.p.id));
+   stay.forEach((h,k)=>this.q('UPDATE users SET coins=coins+?,locked=locked-? WHERE id=?',pays[k],h.p.cost,h.p.id));
    if(!failed){all.forEach((h,k)=>{const d=rates.reduce((a,r,j)=>k===j?a:a+16*((k<j?1:0)-1/(1+10**((r-rates[k])/400))),0);this.q('UPDATE users SET rating=rating+? WHERE id=?',d,h.p.id)});
-    this.q('INSERT INTO matches(at,bet,result) VALUES(?,?,?)',Date.now(),room.bet,JSON.stringify(room.seats.map((p,i)=>({id:p.id,name:p.name,score:room.scores[i]}))))}});
+    this.q('INSERT INTO matches(at,bet,result) VALUES(?,?,?)',Date.now(),pot,JSON.stringify(room.seats.map((p,i)=>({id:p.id,name:p.name,score:room.scores[i]}))))}});
   stay.forEach((h,k)=>{this.busy.delete(h.p.id);room.send(h.i,{type:'end',failed,rank:k+1,payout:pays[k]})})}
- start(players,o){const seats=[...players];while(seats.length<o.n)seats.push({bot:true,name:'Bot'+seats.length,id:'bot'});
+ start(players,o){const seats=[...players];while(seats.length<o.n)seats.push({bot:true,name:'Bot'+seats.length,id:'bot',level:o.level??(Math.random()<.6?1:2)});
   for(let i=seats.length-1;i>0;i--){const j=crypto.randomInt(i+1);[seats[i],seats[j]]=[seats[j],seats[i]]}
   const room=new Room(seats,o,(r,f)=>this.end(r,f));players.forEach(p=>this.busy.set(p.id,{room,p}));room.play()}
  flush(key){const x=this.queues.get(key);if(!x)return;clearTimeout(x.timer);this.queues.delete(key);this.start(x.players,x.o)}
  join(p,m){
   if(this.busy.has(p.id))return;
   const pvp=m.mode==='pvp',bet=pvp?m.bet:0;if(!Number.isInteger(bet)||bet<0||bet>1e6)return;
-  const o={n:4,half:!!m.half,bet,stake:pvp?25000:0},cost=1000+o.stake+bet;
+  const o={n:4,half:!!m.half,stake:pvp?25000:0,level:pvp?undefined:[0,1,2].includes(m.level)?m.level:1},cost=pvp?1000+o.stake+bet:0;
+  p.bet=bet;p.cost=cost;
   if(!this.q('UPDATE users SET coins=coins-?1,locked=locked+?1 WHERE id=?2 AND coins>=?1 RETURNING id',cost,p.id).length)return p.ws.send(JSON.stringify({type:'error',error:`コインが足りません(${cost}必要)`}));
   if(!pvp)return this.start([p],o);
-  const key=[o.half,bet].join();let x=this.queues.get(key);
+  const key=String(o.half);let x=this.queues.get(key);
   if(!x){x={o,players:[],until:Date.now()+this.wait*1000,timer:setTimeout(()=>this.flush(key),this.wait*1000)};this.queues.set(key,x)}
-  this.busy.set(p.id,{p,key,cost});x.players.push(p);
+  this.busy.set(p.id,{p,key});x.players.push(p);
   this.lobby(x);if(x.players.length===o.n)this.flush(key)}
- lobby(x){const d=JSON.stringify({type:'queue',ms:x.until-Date.now(),half:x.o.half,bet:x.o.bet,members:x.players.map(q=>({name:q.name,avatar:q.avatar}))});
+ lobby(x){const d=JSON.stringify({type:'queue',ms:x.until-Date.now(),half:x.o.half,members:x.players.map(q=>({name:q.name,avatar:q.avatar,bet:q.bet}))});
   x.players.forEach(q=>{if(q.ws.readyState===1)q.ws.send(d)})}
  leave(id){
   const c=this.busy.get(id);if(!c)return;const {room,p}=c;
   p.ws.send(JSON.stringify({type:'left'}));this.busy.delete(id);
   if(!room){const x=this.queues.get(c.key);x.players=x.players.filter(q=>q!==p);if(!x.players.length){clearTimeout(x.timer);this.queues.delete(c.key)}else this.lobby(x);
-   this.q('UPDATE users SET coins=coins+?1,locked=locked-?1 WHERE id=?2',c.cost,id);return}
-  this.q('UPDATE users SET locked=locked-? WHERE id=?',1000+room.stake+room.bet,id);
+   this.q('UPDATE users SET coins=coins+?1,locked=locked-?1 WHERE id=?2',p.cost,id);return}
+  this.q('UPDATE users SET locked=locked-? WHERE id=?',p.cost,id);
   if(!room.stake)room.dead=true;
-  Object.assign(p,{auto:true,left:true,ws:null,name:'Bot(代打ち)'});
+  Object.assign(p,{level:Math.random()<.4?1:2,auto:true,left:true,ws:null,name:'Bot(代打ち)'});
   if(room.pending?.i===room.seats.indexOf(p))room.pending.done({action:'pass'})}
  connect(ws,id,name,avatar){
   const b=this.busy.get(id);
