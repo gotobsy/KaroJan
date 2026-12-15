@@ -6,4 +6,5 @@
   "assets": { "directory": "./public" },
   "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }]
+  "vars": {},
 }
