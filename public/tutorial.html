@@ -1,0 +1,22 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"><body class="doc"><script src="header.js"></script>
+<title>チュートリアル | かろ雀</title><h1>チュートリアル</h1><section class="box"><b id="no"></b><h2 id="title"></h2><p id="text"></p><p id="show"></p><p id="pick"></p><p id="res"></p><button id="prev">もどる</button> <button id="next">つぎへ</button></section>
+<script type="module">
+import {tile} from './doc.js';
+// [題, 説明, 見せる牌, 選ぶ牌 or ボタン, 正解, 解説]
+const S=[
+['ゴールを見よう','3枚セット4つとペア1つができたら「上がり」です。','2m3m4m3p4p5p6s7s8s7z7z7z2p2p'],
+['続き番号を作ろう','この2枚と3枚セットになる牌はどれ?','3m4m','7p2m1z','2m','2・3・4と続きます。5でもOKです。'],
+['同じ牌をそろえよう','3枚セットになる牌は?','6z6z','6z7z1m','6z','同じ牌3枚です。'],
+['要らない牌を捨てよう','仲間がいない1枚をタップしてください。','2m3m4m3p4p5p6s7s8s2p2p7z7z','1z','1z','「東」は1枚だけで使い道がありません。'],
+['テンパイ','あと1枚で完成です。どれが来れば上がれる?','2m3m4m3p4p5p6s7s8s2p2p7z7z','5m7z9s','7z','7z(中)か2pが来れば完成です。'],
+['ポン','誰かが「中」を捨てました。中は3枚そろえると役になります。どうする?','7z7z',['ポン','見送る'],'ポン','役牌ができるのでポンがおすすめです。'],
+['チー','左の人が5萬を捨てました。続き番号を作るボタンは?','3m4m',['ポン','チー'],'チー','続き番号はチー、同じ牌はポンです。'],
+['ロン','テンパイ中に、待っていた牌を他の人が捨てました!','7z7z',['見送る','ロン'],'ロン','おめでとうございます。これで上がり方は完ぺきです。']];
+const $=id=>document.getElementById(id);let n=0;
+function draw(){const [title,text,show,pick,ok,why]=S[n];$('no').textContent=`${n+1} / ${S.length}`;$('title').textContent=title;$('text').textContent=text;$('res').textContent='';
+ $('show').replaceChildren(...show.match(/../g).map(t=>tile(t)));$('pick').replaceChildren();
+ const judge=v=>{$('res').textContent=v===ok?'⭕ せいかい! '+why:'❌ もう一度';$('next').disabled=v!==ok};
+ if(pick)for(const v of typeof pick==='string'?pick.match(/../g):pick){const b=document.createElement('button');if(typeof pick==='string'){b.append(tile(v,true))}else b.textContent=v;b.onclick=()=>judge(v);$('pick').append(b)}
+ $('next').disabled=!!pick;$('prev').disabled=!n;$('next').textContent=n===S.length-1?'Botと遊ぶ':'つぎへ'}
+$('next').onclick=()=>{if(n===S.length-1)location.href='/';else{n++;draw()}};$('prev').onclick=()=>{n--;draw()};draw();
+</script>
