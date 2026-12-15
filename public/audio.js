@@ -4,6 +4,16 @@ const KEY='karo-sound',cfg={bgm:true,bgmVol:40,se:true,seVol:70};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)))}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{}};
 let ac,bgmGain,seGain,next=0,step=0,noise;
+// ゲーム中のBGM。public/game-bgm.mp3 がなければ、いつもの曲を流し続ける
+const game=new Audio('/game-bgm.mp3');game.loop=true;game.preload='auto';
+let noFile=false,wasPlaying=false;
+game.onerror=()=>noFile=true;
+const useFile=()=>!noFile&&document.body?.classList.contains('playing');
+function gameBgm(){
+ if(!ac)return;const on=useFile();
+ if(on&&!wasPlaying)game.currentTime=0; // 対局のたびに曲の頭から
+ wasPlaying=on;
+ if(on&&cfg.bgm&&!document.hidden){if(game.paused)game.play().catch(()=>{})}else game.pause()}
 try{step=+sessionStorage.getItem('karo-step')||0}catch{}
 const volume=()=>{if(!ac)return;bgmGain.gain.value=cfg.bgm?cfg.bgmVol/100*.6:0;seGain.gain.value=cfg.se?cfg.seVol/100:0};
 
@@ -21,7 +31,7 @@ const MELODY=[74,0,76,79,81,0,79,0, 76,0,74,0,71,0,0,0, 74,76,79,0,83,0,81,0, 79
  86,0,83,81,79,0,81,0, 83,0,81,79,76,0,0,0, 74,0,79,0,76,74,71,0, 74,0,0,0,0,0,0,0];
 const BASS=[50,55,50,57,55,52,55,50];
 function schedule(){
- if(!cfg.bgm||ac.state!=='running')return;
+ if(!cfg.bgm||ac.state!=='running'||useFile())return;
  if(next<ac.currentTime)next=ac.currentTime+.05;
  while(next<ac.currentTime+1.5){
   const i=step%MELODY.length;
@@ -46,10 +56,11 @@ function click(){
 function start(){
  if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
   ac=new C();bgmGain=ac.createGain();seGain=ac.createGain();bgmGain.connect(ac.destination);seGain.connect(ac.destination);
-  volume();setInterval(schedule,200)}
+  ac.createMediaElementSource(game).connect(bgmGain);
+  volume();setInterval(()=>{gameBgm();schedule()},200)}
  if(ac.state!=='running'&&!document.hidden)ac.resume().then(schedule)}
 for(const e of ['pointerdown','touchend','keydown','click'])addEventListener(e,start,true);
-document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume();gameBgm()});
 
 // ボタンの効果音。ゲーム中は中断(退出)ボタンだけ鳴らす
 addEventListener('click',e=>{
@@ -72,7 +83,7 @@ addEventListener('DOMContentLoaded',()=>{
  addEventListener('pointerdown',e=>{if(!box.contains(e.target))show(false)});
  for(const i of box.querySelectorAll('input')){const k=i.dataset.k,check=i.type==='checkbox';
   check?i.checked=cfg[k]:i.value=cfg[k];
-  i.oninput=()=>{cfg[k]=check?i.checked:+i.value;save();start();volume()};
+  i.oninput=()=>{cfg[k]=check?i.checked:+i.value;save();start();volume();gameBgm()};
   if(k.startsWith('se'))i.onchange=()=>{if(!document.body.classList.contains('playing'))click()}}
  start();
 });
