@@ -12,7 +12,7 @@ export class Hub extends DurableObject{
   for(const t of ['users(id TEXT PRIMARY KEY,name TEXT,coins INTEGER DEFAULT 0,locked INTEGER DEFAULT 0,rating REAL DEFAULT 1500,charged INTEGER DEFAULT 0)',
    'orders(id TEXT PRIMARY KEY,uid TEXT,amount INTEGER,sid TEXT,status TEXT,at INTEGER)','matches(id INTEGER PRIMARY KEY,at INTEGER,bet INTEGER,result TEXT)',
    'adjustments(at INTEGER,admin TEXT,uid TEXT,delta INTEGER)','settings(k TEXT PRIMARY KEY,v INTEGER)'])this.q('CREATE TABLE IF NOT EXISTS '+t);
-  try{this.q('ALTER TABLE users ADD COLUMN avatar TEXT')}catch{}
+  for(const c of ['avatar TEXT','plays INTEGER DEFAULT 0'])try{this.q('ALTER TABLE users ADD COLUMN '+c)}catch{}
   this.q('UPDATE users SET coins=coins+locked,locked=0'); // 再起動で消えた対局の賭けを返す
   this.wait=this.q("SELECT v FROM settings WHERE k='wait'")[0]?.v??30}
  q(sql,...a){return this.ctx.storage.sql.exec(sql,...a).toArray()}
@@ -39,8 +39,8 @@ export class Hub extends DurableObject{
     this.q('INSERT INTO users(id,name) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name',u.id,u.global_name||u.username);
     this.q('UPDATE users SET avatar=? WHERE id=?',u.avatar?`https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=64`:`https://cdn.discordapp.com/embed/avatars/${(BigInt(u.id)>>22n)%6n}.png`,u.id);
     const v=u.id+'.'+(Date.now()+6048e5);return go('/','sid',v+'.'+sign(v),604800)}
-   if(path==='/api/ranking'){const top=c=>this.q(`SELECT name,avatar,${c} v FROM users ORDER BY ${c} DESC LIMIT 20`);
-    return json({課金:top('charged'),所持コイン:top('coins'),強さ:top('rating')})}
+   if(path==='/api/ranking'){const top=c=>this.q(`SELECT name,avatar,rating,plays,${c} v FROM users ORDER BY ${c} DESC LIMIT 20`);
+    return json({課金:top('charged'),所持コイン:top('coins'),強さ:top('rating'),プレイ数:top('plays')})}
    if(!uid)return json({error:'Discordでログインしてください'},401);
    if(req.method==='POST'&&req.headers.get('Origin')!==base)return json({error:'不正な送信元'},403);
 
@@ -98,10 +98,11 @@ export class Hub extends DurableObject{
   const all=room.seats.map((p,i)=>({p,i,score:room.scores[i]})).filter(h=>!h.p.bot).sort((a,b)=>!!a.p.left-!!b.p.left||b.score-a.score);
   const stay=all.filter(h=>!h.p.left),pot=all.reduce((a,h)=>a+h.p.bet,0);
   const pays=stay.map((h,k)=>failed?h.p.cost:(room.stake?Math.max(0,Math.round(h.score-room.fromBot[h.i])):0)+(all.length<2?h.p.bet:k?0:pot));
-  const rates=all.map(h=>this.q('SELECT rating FROM users WHERE id=?',h.p.id)[0].rating);
+  // 全席との勝敗でレートを計算(Botは強さごとの固定値)
+  const table=room.seats.map((p,i)=>({p,i,r:p.bot?[1300,1500,1700][p.level??1]:this.q('SELECT rating FROM users WHERE id=?',p.id)[0].rating})).sort((a,b)=>!!a.p.left-!!b.p.left||room.scores[b.i]-room.scores[a.i]);
   this.ctx.storage.transactionSync(()=>{
-   stay.forEach((h,k)=>this.q('UPDATE users SET coins=coins+?,locked=locked-? WHERE id=?',pays[k],h.p.cost,h.p.id));
-   if(!failed){all.forEach((h,k)=>{const d=rates.reduce((a,r,j)=>k===j?a:a+16*((k<j?1:0)-1/(1+10**((r-rates[k])/400))),0);this.q('UPDATE users SET rating=rating+? WHERE id=?',d,h.p.id)});
+   stay.forEach((h,k)=>this.q('UPDATE users SET coins=coins+?,locked=locked-?,plays=plays+? WHERE id=?',pays[k],h.p.cost,failed?0:1,h.p.id));
+   if(!failed){table.forEach((x,k)=>{if(x.p.bot)return;const d=table.reduce((a,o,j)=>k===j?a:a+10*((k<j?1:0)-1/(1+10**((o.r-x.r)/400))),0);this.q('UPDATE users SET rating=rating+? WHERE id=?',d,x.p.id)});
     this.q('INSERT INTO matches(at,bet,result) VALUES(?,?,?)',Date.now(),pot,JSON.stringify(room.seats.map((p,i)=>({id:p.id,name:p.name,score:room.scores[i]}))))}});
   stay.forEach((h,k)=>{this.busy.delete(h.p.id);room.send(h.i,{type:'end',failed,rank:k+1,payout:pays[k]})})}
  start(players,o){const seats=[...players];while(seats.length<o.n)seats.push({bot:true,name:'Bot'+seats.length,id:'bot',level:o.level??(Math.random()<.6?1:2)});
