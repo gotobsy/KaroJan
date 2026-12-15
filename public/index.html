@@ -1,0 +1,46 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>かろ雀</title><link rel="stylesheet" href="style.css">
+<div id="home"><script src="header.js"></script>
+<section id="hero"><h1>Discordの仲間と、3Dの卓で麻雀</h1><p>Botとの練習も、プレイヤー同士の対戦も、ブラウザだけで遊べます。</p><a class="big" href="/login">プレイ(Discordでログイン)</a></section>
+<main id="menu" hidden><p><select id="half"><option value="">東風戦<option value="1">半荘戦</select></p>
+<button class="big" onclick="join('bot')">Botと練習<small>無料</small></button> Botの強さ <select id="level"><option value="0">よわい<option value="1" selected>ふつう<option value="2">つよい</select><br>
+<button class="big" onclick="join('pvp')">対人戦<small>預かり 26000+賭け</small></button>
+<p>総どりの賭けコイン(任意・金額が違ってもマッチします) <input id="bet" type="number" min="0" value="0"></p>
+<p><input id="amt" type="number" min="1" value="26000"><button onclick="charge()">KaroPayでチャージ</button> <b>返金はできません</b></p></main><section id="out"></section></div>
+<div id="lobby" hidden><h1>対戦相手を待っています</h1><p id="rule"></p><b id="count"></b><p>秒後に開始(足りない席はBot)</p><div id="members"></div></div>
+<button id="quit" hidden onclick="quit()">退出</button>
+<p id="msg"></p><section id="game"></section><div id="act"></div><script>
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const api=async(u,b)=>{const r=await fetch(u,b&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),d=await r.json();if(!r.ok){$('msg').textContent=d.error;throw d}return d};
+let ws,mod;
+const t3=()=>mod??=import('./table3d.js').catch(e=>{$('msg').textContent='3D画面を読み込めません。再読み込みしてください';mod=null;throw e});
+function connect(){ws=new WebSocket(location.origin.replace('http','ws')+'/ws');ws.onclose=()=>setTimeout(connect,3000);
+ ws.onmessage=e=>{const m=JSON.parse(e.data);
+  if(m.type==='queue'||m.type==='state'){$('quit').hidden=false}
+  if(m.type==='left')home();
+  if(m.type==='win')fx(m.title,m.text);
+  if(m.type==='end'&&!m.failed&&m.rank===1)fx('優勝!','受け取り '+m.payout+'コイン');
+  if(m.type==='queue')lobby(m);
+  if(m.type==='state')closeLobby();
+  if(m.type==='error')$('msg').textContent=m.error;
+  if(m.type==='state'){document.body.classList.add('playing');$('menu').hidden=true;$('msg').textContent='';t3().then(t=>t.state(m,o=>ws.send(JSON.stringify(o))))}
+  if(m.type==='ask')t3().then(t=>t.ask(m,o=>ws.send(JSON.stringify(o))));
+  if(m.type==='end'){t3().then(t=>t.clear());$('msg').textContent=m.failed?'エラーで中断しました。賭け金は戻ります':`終局。プレイヤー内${m.rank}位、返却${m.payout}コイン`;$('quit').hidden=false;$('quit').textContent='ホームへ';$('quit').onclick=home}}}
+function join(mode){ws.send(JSON.stringify({type:'join',mode,half:!!$('half').value,bet:+$('bet').value,level:+$('level').value}))}
+let timer;
+function closeLobby(){clearInterval(timer);$('lobby').hidden=true;document.body.classList.remove('waiting');if(location.hash)history.replaceState(null,'','/')}
+function lobby(m){closeLobby();history.replaceState(null,'','#wait');document.body.classList.add('waiting');$('lobby').hidden=false;$('msg').textContent='';
+ $('rule').textContent=(m.half?'半荘戦':'東風戦')+' / 賭け合計 '+m.members.reduce((a,p)=>a+p.bet,0)+'コイン';
+ const end=Date.now()+m.ms,tick=()=>$('count').textContent=Math.max(0,Math.ceil((end-Date.now())/1000));tick();timer=setInterval(tick,250);
+ $('members').innerHTML=[0,1,2,3].map(i=>{const p=m.members[i];return`<figure>${p?`<img src="${esc(p.avatar||'https://cdn.discordapp.com/embed/avatars/0.png')}" alt="">`:'<i></i>'}<figcaption>${p?esc(p.name)+'<br>賭け '+p.bet:'募集中'}</figcaption></figure>`}).join('')}
+function fx(title,text){const d=document.createElement('div');d.className='fx';d.innerHTML=`<b>${esc(title)}</b><p>${esc(text)}</p>`;
+ for(let i=0;i<60;i++){const c=document.createElement('i');c.style.cssText=`left:${Math.random()*100}%;background:hsl(${Math.random()*360} 90% 60%);animation-delay:${Math.random()}s`;d.append(c)}
+ document.body.append(d);setTimeout(()=>d.remove(),3500)}
+function home(){closeLobby();t3().then(t=>t.clear());document.body.classList.remove('playing');$('quit').hidden=true;$('quit').textContent='退出';$('quit').onclick=quit;$('msg').textContent='';$('menu').hidden=false;me()}
+function quit(){if(confirm('退出しますか?参加費と持ち点は戻りません(開始前なら戻ります)'))ws.send('{"type":"leave"}')}
+async function charge(){location.href=(await api('/api/charge',{amount:+$('amt').value})).url}
+const table=(rows)=>rows.length?'<table><tr>'+Object.keys(rows[0]).map(k=>`<th>${k}`).join('')+rows.map(r=>'<tr>'+Object.values(r).map(v=>`<td>${esc(typeof v==='number'?Math.round(v):v)}`).join('')).join('')+'</table>':'<p>まだ記録がありません</p>';
+async function me(){const r=await fetch('/api/me');if(!r.ok)return;const u=await r.json();
+ $('hero').hidden=true;showMe(u);
+ if(!ws){$('menu').hidden=false;connect()}}
+me();
+</script></html>
